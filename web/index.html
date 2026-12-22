@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ERICSSON — AI writing detector</title>
+<style>
+  /* Retro-modern: 2008 hardware soul (graphite, green orb, gloss accents)
+     on a modern layout (whitespace, system type, soft radii) */
+  :root {
+    --green:#7cbf35; --green-dark:#4b8a12; --green-hi:#b9e277;
+    --bg:#26292e; --panel:#2e3339; --panel-2:#353b42; --line:#171a1e;
+    --text:#e9edf1; --muted:#98a2ab; --amber:#ff9d5c; --red:#ff7a6b;
+  }
+  * { box-sizing:border-box; }
+  body {
+    margin:0; padding:40px 16px; background:var(--bg);
+    font:15px/1.6 -apple-system, "Segoe UI", system-ui, sans-serif; color:var(--text);
+  }
+  #shell {
+    max-width:700px; margin:0 auto; background:var(--panel);
+    border:1px solid var(--line); border-radius:16px;
+    box-shadow:0 16px 40px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.07);
+    overflow:hidden;
+  }
+  header {
+    display:flex; align-items:center; gap:14px; padding:22px 26px;
+    background:linear-gradient(180deg,#3a4046,#2e3339);
+    border-bottom:1px solid var(--line);
+  }
+  .orb {
+    width:36px; height:36px; border-radius:50%; flex:none; position:relative;
+    background:radial-gradient(circle at 32% 28%, #d8f7a8 0%, #9ed64f 30%, #59a411 65%, #2f6b05 100%);
+    box-shadow:0 2px 6px rgba(0,0,0,.5), inset 0 -3px 6px rgba(0,0,0,.25);
+  }
+  .orb::after {
+    content:""; position:absolute; left:5px; top:3px; width:24px; height:13px;
+    border-radius:50%; background:linear-gradient(rgba(255,255,255,.7), rgba(255,255,255,.04));
+  }
+  h1 { margin:0; font-size:20px; font-weight:700; letter-spacing:4px; }
+  h1 small { display:block; font-size:11px; font-weight:400; letter-spacing:1.5px;
+             color:var(--muted); margin-top:3px; text-transform:uppercase; }
+  .inner { padding:26px; }
+  .hint { color:var(--muted); font-size:13px; margin:0 0 16px;
+          border-left:3px solid var(--green); padding-left:12px; }
+  textarea {
+    width:100%; min-height:200px; padding:14px; font:14px/1.6 inherit; color:var(--text);
+    background:#1e2126; border:1px solid var(--line); border-radius:10px;
+    box-shadow:inset 0 2px 6px rgba(0,0,0,.3); resize:vertical;
+  }
+  textarea:focus { outline:none; border-color:var(--green-dark); }
+  .toolbar { display:flex; align-items:center; gap:12px; margin:14px 0 4px; }
+  #wordcount { color:var(--muted); font-size:12px; font-variant-numeric:tabular-nums; }
+  #wordcount.ok { color:var(--green); }
+  .spacer { flex:1; }
+  button {
+    font:600 13px/1 inherit; letter-spacing:.8px; cursor:pointer; border-radius:18px;
+    padding:10px 30px; color:#fff; text-transform:uppercase;
+    border:1px solid var(--green-dark); text-shadow:0 -1px 1px rgba(0,0,0,.4);
+    background:linear-gradient(180deg,var(--green-hi) 0%,var(--green) 48%,#569c14 52%,#3f7a0a 100%);
+    box-shadow:0 2px 5px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.5);
+  }
+  button:hover { filter:brightness(1.08); }
+  button:active { box-shadow:inset 0 2px 5px rgba(0,0,0,.45); }
+  button:disabled { filter:grayscale(.7); opacity:.6; cursor:wait; }
+  button.ghost {
+    background:var(--panel-2); border-color:var(--line); box-shadow:none;
+    color:var(--muted); text-shadow:none; padding:10px 18px;
+  }
+  button.ghost:hover { color:var(--text); }
+  #result {
+    display:none; margin-top:18px; padding:18px;
+    background:var(--panel-2); border:1px solid var(--line); border-radius:12px;
+  }
+  .verdict { font-size:17px; font-weight:700; margin-bottom:10px; }
+  .ai { color:var(--amber); } .human { color:var(--green-hi); } .error { color:var(--red); }
+  .meter {
+    height:14px; border-radius:7px; border:1px solid var(--line); position:relative;
+    margin:8px 0 12px; background:linear-gradient(90deg,var(--green),#e3d54a,#e0713c);
+    box-shadow:inset 0 2px 4px rgba(0,0,0,.35);
+  }
+  .meter::after {
+    content:""; position:absolute; inset:1px 1px 55% 1px; border-radius:6px 6px 0 0;
+    background:linear-gradient(rgba(255,255,255,.35), rgba(255,255,255,.04));
+  }
+  .needle {
+    position:absolute; top:-4px; width:5px; height:22px; z-index:1;
+    background:linear-gradient(180deg,#fff,#c7ccd1); border:1px solid #333;
+    border-radius:2px; transition:left .4s;
+  }
+  #score { font-size:12px; color:var(--muted); font-variant-numeric:tabular-nums; }
+  table { width:100%; border-collapse:collapse; font-size:13px; margin-top:12px; }
+  th { text-align:left; color:var(--muted); font-size:11px; letter-spacing:.6px;
+       text-transform:uppercase; padding:7px 9px; border-bottom:2px solid var(--line); }
+  td { padding:7px 9px; border-bottom:1px solid var(--line); }
+  tr.extra { display:none; }
+  #result.expanded tr.extra { display:table-row; }
+  #toggle-signals { margin-top:10px; }
+  footer { padding:14px 26px 20px; color:var(--muted); font-size:12px; text-align:center; }
+</style>
+</head>
+<body>
+<div id="shell">
+  <header>
+    <div class="orb" aria-hidden="true"></div>
+    <h1>ERICSSON<small>AI writing detector</small></h1>
+  </header>
+  <div class="inner">
+    <p class="hint">Paste at least 60 words. Verdicts are probabilistic and honest about
+    uncertainty — no detector is reliable, including this one.</p>
+
+    <textarea id="text" aria-label="Text to analyze" placeholder="Paste writing here…"></textarea>
+    <div class="toolbar">
+      <span id="wordcount">0 / 60 words</span>
+      <div class="spacer"></div>
+      <button class="ghost" id="clear" type="button">Clear</button>
+      <button id="go">Analyze</button>
+    </div>
+
+    <section id="result" aria-live="polite">
+      <div class="verdict" id="verdict"></div>
+      <div class="meter"><div class="needle" id="needle"></div></div>
+      <div id="score"></div>
+      <table id="signals-table">
+        <thead><tr><th>Signal</th><th>Value</th><th>Pushes toward</th></tr></thead>
+        <tbody id="signals"></tbody>
+      </table>
+      <button class="ghost" id="toggle-signals" type="button">Show all signals</button>
+    </section>
+  </div>
+  <footer>Trained on a small personal corpus &middot; treat every verdict as a hint, not proof</footer>
+</div>
+<script>
+const btn = document.getElementById("go");
+const result = document.getElementById("result");
+const textEl = document.getElementById("text");
+const wc = document.getElementById("wordcount");
+const toggle = document.getElementById("toggle-signals");
+const TOP_N = 6;
+
+textEl.addEventListener("input", () => {
+  const n = (textEl.value.trim().match(/\S+/g) || []).length;
+  wc.textContent = `${n} / 60 words`;
+  wc.className = n >= 60 ? "ok" : "";
+});
+
+document.getElementById("clear").addEventListener("click", () => {
+  textEl.value = "";
+  textEl.dispatchEvent(new Event("input"));
+  result.style.display = "none";
+  textEl.focus();
+});
+
+toggle.addEventListener("click", () => {
+  result.classList.toggle("expanded");
+  toggle.textContent = result.classList.contains("expanded")
+    ? "Show top signals only" : "Show all signals";
+});
+
+btn.addEventListener("click", async () => {
+  btn.disabled = true; btn.textContent = "Analyzing…";
+  result.style.display = "block";
+  const verdictEl = document.getElementById("verdict");
+  try {
+    const res = await fetch("/analyze", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: textEl.value }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "request failed");
+    verdictEl.textContent = data.verdict;
+    verdictEl.className = "verdict " + (data.p_ai >= 0.5 ? "ai" : "human");
+    document.getElementById("needle").style.left = `calc(${data.p_ai * 100}% - 3px)`;
+    document.getElementById("score").textContent =
+      `P(AI) = ${data.p_ai} over ${data.n_words} words`;
+    document.getElementById("signals").innerHTML = data.signals.map((s, i) =>
+      `<tr class="${i >= TOP_N ? "extra" : ""}"><td>${s.feature}</td><td>${s.value}</td>
+       <td class="${s.pushes}">${s.pushes}</td></tr>`).join("");
+    document.getElementById("signals-table").style.display = "table";
+    toggle.style.display = data.signals.length > TOP_N ? "inline-block" : "none";
+  } catch (e) {
+    verdictEl.textContent = e.message;
+    verdictEl.className = "verdict error";
+    document.getElementById("score").textContent = "";
+    document.getElementById("signals").innerHTML = "";
+    document.getElementById("signals-table").style.display = "none";
+    toggle.style.display = "none";
+  } finally {
+    btn.disabled = false; btn.textContent = "Analyze";
+  }
+});
+</script>
+</body>
+</html>

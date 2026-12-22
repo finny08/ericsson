@@ -1,0 +1,80 @@
+{
+  "corpus": {
+    "human": 379,
+    "ai": 32
+  },
+  "train_size": 289,
+  "test_size": 122,
+  "train": {
+    "n": 289,
+    "accuracy": 0.993,
+    "ai_precision": 0.92,
+    "ai_recall": 1.0,
+    "errors": [
+      {
+        "id": "804c46b731114bdd",
+        "true": "human",
+        "predicted": "ai",
+        "p_ai": 0.627,
+        "source": "gutenberg:ohenry_four_million.txt"
+      },
+      {
+        "id": "96eb9833f1248f13",
+        "true": "human",
+        "predicted": "ai",
+        "p_ai": 0.523,
+        "source": "gutenberg:federalist_papers.txt"
+      }
+    ]
+  },
+  "test": {
+    "n": 122,
+    "accuracy": 1.0,
+    "ai_precision": 1.0,
+    "ai_recall": 1.0,
+    "errors": []
+  },
+  "unseen_sources": {
+    "n": 411,
+    "accuracy": 0.988,
+    "ai_precision": 0.865,
+    "ai_recall": 1.0,
+    "errors": [
+      {
+        "id": "96eb9833f1248f13",
+        "true": "human",
+        "predicted": "ai",
+        "p_ai": 0.648,
+        "source": "gutenberg:federalist_papers.txt"
+      },
+      {
+        "id": "804c46b731114bdd",
+        "true": "human",
+        "predicted": "ai",
+        "p_ai": 0.835,
+        "source": "gutenberg:ohenry_four_million.txt"
+      },
+      {
+        "id": "8a093eb9fd1152e9",
+        "true": "human",
+        "predicted": "ai",
+        "p_ai": 0.781,
+        "source": "gutenberg:twain_innocents.txt"
+      },
+      {
+        "id": "ad95933aad4202f8",
+        "true": "human",
+        "predicted": "ai",
+        "p_ai": 0.731,
+        "source": "gutenberg:twain_innocents.txt"
+      },
+      {
+        "id": "2eac7ca992725f28",
+        "true": "human",
+        "predicted": "ai",
+        "p_ai": 0.519,
+        "source": "gutenberg:twain_innocents.txt"
+      }
+    ]
+  }
+}
